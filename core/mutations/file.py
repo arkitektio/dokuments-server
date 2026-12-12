@@ -3,6 +3,7 @@
 import strawberry
 from arkitekt_datalayer.models import MediaStore
 from kante.types import Info
+from koherent import trash
 from koherent.utils import get_or_create_task
 
 from core import models, scalars, types
@@ -80,7 +81,10 @@ def delete_file(
     info: Info,
     input: DeleteFileInput,
 ) -> strawberry.ID:
-    models.File.objects.get(
-        id=input.id, organization=info.context.request.organization
-    ).delete()
+    """Move the file, its documents and their pages to the trash: restorable until purged."""
+    trash.trash(
+        models.File.objects.get(
+            id=input.id, organization=info.context.request.organization
+        )
+    )
     return input.id

@@ -8,4 +8,7 @@ class CoreConfig(AppConfig):
     def ready(self) -> None:
         # Connects the file signals that feed the `files` subscription: without this import
         # they were never registered, and the subscription never heard of a file.
-        from core import signals  # noqa: F401
+        from core import lifecycle, signals  # noqa: F401
+
+        # Trash and archive: purgers that flag bytes at purge time, tiers that follow archiving.
+        lifecycle.connect()

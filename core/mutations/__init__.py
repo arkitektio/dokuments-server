@@ -19,9 +19,20 @@ from .file import (
     organization_store,
     pin_file,
 )
+from .lifecycle import (
+    ArchiveFileInput,
+    UnarchiveFileInput,
+    archive_file,
+    archives,
+    purge_trash,
+    restore_trash,
+    trashes,
+    unarchive_file,
+)
 from .page import CreatePageInput, create_page
 
 __all__ = [
+    "ArchiveFileInput",
     "ChangeDatasetInput",
     "CreateDatasetInput",
     "CreateDocumentInput",
@@ -32,12 +43,19 @@ __all__ = [
     "PinDatasetInput",
     "PinFileInput",
     "RevertInput",
+    "UnarchiveFileInput",
+    "archive_file",
+    "archives",
     "create_dataset",
     "create_document",
     "create_page",
     "delete_dataset",
     "delete_file",
     "from_file_like",
+    "purge_trash",
+    "restore_trash",
+    "trashes",
+    "unarchive_file",
     "hash_model",
     "organization_store",
     "pin_dataset",

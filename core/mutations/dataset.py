@@ -2,6 +2,7 @@ from typing import cast
 
 import strawberry
 from kante.types import Info
+from koherent import trash
 
 from core import models, types
 
@@ -54,10 +55,11 @@ def delete_dataset(
     info: Info,
     input: DeleteDatasetInput,
 ) -> strawberry.ID:
-    view = models.Dataset.objects.get(
-        id=input.id,
+    trash.trash(
+        models.Dataset.objects.get(
+            id=input.id, organization=info.context.request.organization
+        )
     )
-    view.delete()
     return input.id
 
 

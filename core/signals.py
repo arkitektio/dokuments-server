@@ -33,3 +33,7 @@ def my_file_delete_handler(
     sender: type[models.File], instance: models.File, **kwargs: object
 ) -> None:
     _broadcast_file(channels.FileSignal(delete=instance.id), instance)
+
+
+#: For the trash and the archive (:mod:`core.lifecycle`), which publish file events too.
+broadcast_file = _broadcast_file

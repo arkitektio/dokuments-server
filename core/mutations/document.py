@@ -5,7 +5,7 @@ import strawberry
 from kante.types import Info
 from koherent.utils import get_or_create_task
 
-from core import models, types
+from core import lifecycle, models, types
 
 
 def hash_model(config: object) -> str:
@@ -24,11 +24,13 @@ def create_document(
     info: Info,
     input: CreateDocumentInput,
 ) -> types.Document:
+    file = models.File.objects.get(
+        id=input.file, organization=info.context.request.organization
+    )
+    lifecycle.refuse_archived(file)
     document = models.Document.objects.create(
         title=input.title,
-        file=models.File.objects.get(
-            id=input.file, organization=info.context.request.organization
-        ),
+        file=file,
         created_through=get_or_create_task(),
     )
 

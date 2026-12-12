@@ -13,14 +13,17 @@ from arkitekt_service.graphql import (
 )
 from authentikate.strawberry import AuthExtension, AuthSubscribeExtension
 from authentikate.strawberry.extension import AuthentikateExtension
+from django.db.models import Model, QuerySet
 from kante.types import Info
+from koherent.strawberry import Archive, Trash
 from koherent.strawberry.extension import KoherentExtension
 from strawberry import ID as StrawberryID
 from strawberry.schema.config import StrawberryConfig
+from strawberry_django.fields.field import StrawberryDjangoField
 from strawberry_django.optimizer import DjangoOptimizerExtension
 
 from core import access, models, mutations, scoping, subscriptions, types
-from dokuments_server.contract import EDITOR
+from dokuments_server.contract import ADMIN, EDITOR
 from dokuments_server.logs import QuietErrorsSchema
 from dokuments_server.service import service as dokuments_service
 
@@ -32,6 +35,18 @@ ID = Annotated[
 def field(scope: str = "dokuments_read", **kwargs: Any) -> Any:  # noqa: ANN401 - as strawberry_django's: the value of `x: T = field()`
     "A field an app needs ``scope`` for (``dokuments_read``, unless it says otherwise)."
     return strawberry_django.field(extensions=[AuthExtension(scopes=[scope])], **kwargs)
+
+
+class ActiveListField(StrawberryDjangoField):
+    """A list field leaving archived rows out, unless its ``archived`` filter asks for them."""
+
+    def get_queryset(
+        self, queryset: QuerySet[Model], info: Info, **kwargs: Any
+    ) -> QuerySet[Model]:
+        asked = getattr(kwargs.get("filters"), "archived", None)
+        if asked in (None, strawberry.UNSET):
+            queryset = queryset.filter(archive__isnull=True)
+        return super().get_queryset(queryset, info, **kwargs)
 
 
 def mutation(
@@ -71,9 +86,17 @@ def subscription(**kwargs: Any) -> Any:  # noqa: ANN401 - as strawberry_django's
 
 @strawberry.type
 class Query:
-    files: list[types.File] = field()
-    documents: list[types.Document] = field()
-    pages: list[types.Page] = field()
+    files: list[types.File] = field(field_cls=ActiveListField)
+    documents: list[types.Document] = field(field_cls=ActiveListField)
+    pages: list[types.Page] = field(field_cls=ActiveListField)
+    trashes: list[Trash] = field(
+        resolver=mutations.trashes,
+        description="The organization's trashed files and datasets, newest first: restorable until purged",
+    )
+    archives: list[Archive] = field(
+        resolver=mutations.archives,
+        description="The organization's archivings, newest first; ended ones carry who unarchived them",
+    )
 
     @field(permission_classes=[])
     def file(self, info: Info, id: ID) -> types.File:
@@ -142,7 +165,25 @@ class Mutation:
         description="Create a file from file-like data",
     )
     delete_file = mutation(
-        resolver=mutations.delete_file, description="Delete an existing file"
+        resolver=mutations.delete_file,
+        description="Move a file, its documents and their pages to the trash: restorable until purged",
+    )
+    restore_trash = mutation(
+        resolver=mutations.restore_trash,
+        description="Bring back everything a trashing took",
+    )
+    purge_trash = mutation(
+        roles=[ADMIN],
+        resolver=mutations.purge_trash,
+        description="Delete a trashing's rows for good; their bytes are collected after the grace period. Admins only",
+    )
+    archive_file = mutation(
+        resolver=mutations.archive_file,
+        description="Archive a file with its documents and pages: read-only and out of lists until unarchived; its bytes move to the archive tier",
+    )
+    unarchive_file = mutation(
+        resolver=mutations.unarchive_file,
+        description="Unarchive a file: writable and listed again, its bytes back in the hot tier; the archive keeps who did it",
     )
 
     # Experiment

@@ -7,6 +7,7 @@ from arkitekt_datalayer import types as dtypes
 from authentikate.strawberry.types import User
 from django.db.models import QuerySet
 from kante.types import Info
+from koherent.strawberry import Archive
 from strawberry import auto
 
 from core import filters, models
@@ -33,6 +34,9 @@ class File:
     id: auto
     name: auto
     store: dtypes.MediaStore | None
+    archive: Archive | None = strawberry_django.field(
+        description="The archiving holding it: who archived it, when and why. Null while it is active"
+    )
     documents: list["Document"] = strawberry_django.field(
         description="The documents that reference this file",
     )

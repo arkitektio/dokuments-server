@@ -2,7 +2,9 @@ from authentikate.models import Organization
 from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models
+from koherent.archive import Archivable
 from koherent.fields import ProvenanceField
+from koherent.trash import HidesTrash, Trashable, UniqueLive
 from taggit.managers import TaggableManager
 
 
@@ -19,7 +21,7 @@ def created_through() -> models.ForeignKey:
     )
 
 
-class DatasetManager(models.Manager):
+class DatasetManager(HidesTrash, models.Manager):
     def get_current_default_for_user_and_organization(
         self, user: AbstractBaseUser, organization: Organization
     ) -> "Dataset":
@@ -34,7 +36,7 @@ class DatasetManager(models.Manager):
         return potential
 
 
-class Dataset(models.Model):
+class Dataset(Trashable, Archivable):
     """
     A dataset is a collection of data files and metadata files.
     It mimics the concept of a folder in a file system and is the top level
@@ -86,21 +88,19 @@ class Dataset(models.Model):
     def __str__(self) -> str:
         return super().__str__()
 
-    class Meta:
-        constraints = [
+    class Meta(Trashable.Meta, Archivable.Meta):
+        # Live rows only: a trashed dataset frees its name, and a trashed default its slot.
+        constraints = [  # noqa: RUF012 -- Django Meta, read not mutated
             models.UniqueConstraint(
                 fields=["creator", "is_default", "organization"],
                 name="unique_default_per_creator",
-                condition=models.Q(is_default=True),
+                condition=models.Q(is_default=True, trash__isnull=True),
             ),
-            models.UniqueConstraint(
-                fields=["parent", "name"],
-                name="only_one_dataset_per_parent_and_name",
-            ),
+            UniqueLive("parent", "name", name="only_one_dataset_per_parent_and_name"),
         ]
 
 
-class File(models.Model):
+class File(Trashable, Archivable):
     dataset = models.ForeignKey(
         Dataset, on_delete=models.CASCADE, null=True, blank=True, related_name="files"
     )
@@ -122,16 +122,24 @@ class File(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     creator = models.ForeignKey(get_user_model(), on_delete=models.CASCADE, null=True)
     created_through = created_through()
+    provenance = ProvenanceField()
+
+    class Meta(Trashable.Meta, Archivable.Meta):
+        """Trashed and archived with what holds it."""
 
 
-class Document(models.Model):
+class Document(Trashable, Archivable):
     file = models.ForeignKey(File, on_delete=models.CASCADE, related_name="documents")
     title = models.CharField(max_length=255, blank=True)
     processed_at = models.DateTimeField(null=True, blank=True)
     created_through = created_through()
+    provenance = ProvenanceField()
+
+    class Meta(Trashable.Meta, Archivable.Meta):
+        """Trashed and archived with what holds it."""
 
 
-class Page(models.Model):
+class Page(Trashable, Archivable):
     document = models.ForeignKey(
         Document, on_delete=models.CASCADE, related_name="pages"
     )
@@ -145,6 +153,11 @@ class Page(models.Model):
     )
     ocr_result = models.JSONField(null=True, blank=True)
     created_through = created_through()
+    # The OCR result is bulky and only ever replaced whole: history keeps the rest.
+    provenance = ProvenanceField(excluded_fields=["ocr_result"])
+
+    class Meta(Trashable.Meta, Archivable.Meta):
+        """Trashed and archived with what holds it."""
 
     def get_text(self) -> str:
         """Concatenate recognized lines into full-page text"""

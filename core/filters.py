@@ -30,6 +30,19 @@ class SearchFilterMixin:
         return queryset.filter(name__contains=self.search)
 
 
+@strawberry.input
+class ArchivedFilterMixin:
+    archived: bool | None = strawberry.field(
+        default=None,
+        description="Archived rows (true) or active ones (false). Lists leave archived rows out unless asked",
+    )
+
+    def filter_archived(self, queryset: QuerySet, info: Info) -> QuerySet:
+        if self.archived is None:
+            return queryset
+        return queryset.filter(archive__isnull=not self.archived)
+
+
 @strawberry_django.filter(models.Dataset)
 class DatasetFilter:
     id: auto
@@ -37,13 +50,15 @@ class DatasetFilter:
 
 
 @strawberry_django.filter(models.File)
-class FileFilter(IDFilterMixin, SearchFilterMixin, SharingFilterMixin):
+class FileFilter(
+    IDFilterMixin, SearchFilterMixin, SharingFilterMixin, ArchivedFilterMixin
+):
     id: auto
     name: FilterLookup[str] | None
 
 
 @strawberry_django.filter(models.Document)
-class DocumentFilter(IDFilterMixin, SharingFilterMixin):
+class DocumentFilter(IDFilterMixin, SharingFilterMixin, ArchivedFilterMixin):
     id: auto
     search: str | None
 
@@ -55,7 +70,7 @@ class DocumentFilter(IDFilterMixin, SharingFilterMixin):
 
 
 @strawberry_django.filter(models.Page)
-class PageFilter(IDFilterMixin, SharingFilterMixin):
+class PageFilter(IDFilterMixin, SharingFilterMixin, ArchivedFilterMixin):
     id: auto
     search: str | None
 

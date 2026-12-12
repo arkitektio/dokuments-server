@@ -131,6 +131,16 @@ contract = Contract(
             "Delete the stored objects of deleted data after the grace period, and of uploads never finished",
             schedule="daily 03:00",
         ),
+        "purge_trash": Job(
+            ("purge_trash",),
+            "Delete for good what has been in the trash longer than its retention",
+            schedule="daily 02:30",
+        ),
+        "apply_tiers": Job(
+            ("apply_tiers",),
+            "Move stored bytes to the tier their data asks for (archived files go cold)",
+            schedule="hourly",
+        ),
     },
     setup=("ensureadmin",),
 )

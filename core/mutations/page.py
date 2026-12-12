@@ -2,7 +2,7 @@ import strawberry
 from kante.types import Info
 from koherent.utils import get_or_create_task
 
-from core import models, scalars, types
+from core import lifecycle, models, scalars, types
 from core.mutations.file import organization_store
 from core.ocr.inputs import OCRPageResultInput
 
@@ -23,6 +23,7 @@ def create_page(
     document = models.Document.objects.get(
         id=input.document, file__organization=info.context.request.organization
     )
+    lifecycle.refuse_archived(document)
     page = models.Page.objects.create(
         index=input.index,
         document=document,
